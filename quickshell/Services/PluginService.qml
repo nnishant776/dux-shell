@@ -21,6 +21,7 @@ Singleton {
     property var pluginDesktopComponents: ({})
     property var pluginDashComponents: ({})
     property var pluginDashCardComponents: ({})
+    property var pluginAudioOutputComponents: ({})
     property var availablePluginsList: []
     readonly property string pluginDirectory: Paths.strip(Paths.config) + "/plugins"
 
@@ -32,6 +33,8 @@ Singleton {
     property var pathToPluginId: ({})
     property var pluginInstances: ({})
     property var pluginDaemonInstances: ({})
+    property var pluginAudioOutputInstances: ({})
+    readonly property var audioOutputExtensions: Object.keys(pluginAudioOutputInstances).sort().map(id => pluginAudioOutputInstances[id])
     property var _daemonSpawnQueue: []
     property var globalVars: ({})
     property var pluginLoadErrors: ({})
@@ -241,7 +244,7 @@ Singleton {
         }
     }
 
-    readonly property var pluginSurfaceKeys: ["widget", "desktop", "daemon", "launcher", "dash", "dashCard"]
+    readonly property var pluginSurfaceKeys: ["widget", "desktop", "daemon", "launcher", "dash", "dashCard", "audioOutput"]
 
     Connections {
         target: I18n
@@ -543,6 +546,8 @@ Singleton {
         const newDashCards = Object.assign({}, pluginDashCardComponents);
         const newInstances = Object.assign({}, pluginInstances);
         const newDaemonInstances = Object.assign({}, pluginDaemonInstances);
+        const newAudioOutputs = Object.assign({}, pluginAudioOutputComponents);
+        const newAudioOutputInstances = Object.assign({}, pluginAudioOutputInstances);
 
         const prevInstance = newInstances[pluginId];
         if (prevInstance) {
@@ -553,6 +558,11 @@ Singleton {
         if (prevDaemon) {
             prevDaemon.destroy();
             delete newDaemonInstances[pluginId];
+        }
+        const prevAudioOutput = newAudioOutputInstances[pluginId];
+        if (prevAudioOutput) {
+            prevAudioOutput.destroy();
+            delete newAudioOutputInstances[pluginId];
         }
 
         if (bustCache)
@@ -598,6 +608,12 @@ Singleton {
                 newDash[pluginId] = comps.dash;
             if (comps.dashCard)
                 newDashCards[pluginId] = comps.dashCard;
+            if (comps.audioOutput) {
+                newAudioOutputs[pluginId] = comps.audioOutput;
+                const extension = _createAudioOutputInstance(pluginId, comps.audioOutput);
+                if (extension)
+                    newAudioOutputInstances[pluginId] = extension;
+            }
 
             pluginWidgetComponents = newWidgets;
             pluginDesktopComponents = newDesktop;
@@ -607,6 +623,8 @@ Singleton {
             pluginLauncherComponents = newLaunchers;
             pluginInstances = newInstances;
             pluginDaemonInstances = newDaemonInstances;
+            pluginAudioOutputComponents = newAudioOutputs;
+            pluginAudioOutputInstances = newAudioOutputInstances;
 
             plugin.loaded = true;
             const newLoaded = Object.assign({}, loadedPlugins);
@@ -648,6 +666,30 @@ Singleton {
         return instance;
     }
 
+    function _createAudioOutputInstance(pluginId, comp) {
+        const instance = comp.createObject(root, {
+            "pluginId": pluginId,
+            "pluginService": root
+        });
+        if (!instance) {
+            log.error("failed to instantiate audioOutput surface:", pluginId, comp.errorString());
+            return null;
+        }
+        return instance;
+    }
+
+    function isHiddenAudioStream(node) {
+        for (const extension of audioOutputExtensions) {
+            try {
+                if (typeof extension.hideStream === "function" && extension.hideStream(node))
+                    return true;
+            } catch (e) {
+                log.warn("audioOutput hideStream failed:", extension.pluginId, e.message);
+            }
+        }
+        return false;
+    }
+
     function _drainDaemonSpawnQueue() {
         const queue = _daemonSpawnQueue;
         _daemonSpawnQueue = [];
@@ -673,7 +715,7 @@ Singleton {
         IslandActivityService.clearSource(pluginId);
         NotificationInterceptorService.clearSource(pluginId);
         try {
-            const components = [pluginDaemonComponents, pluginLauncherComponents, pluginDesktopComponents, pluginWidgetComponents, pluginDashComponents, pluginDashCardComponents].map(map => map[pluginId]).filter(comp => !!comp);
+            const components = [pluginDaemonComponents, pluginLauncherComponents, pluginDesktopComponents, pluginWidgetComponents, pluginDashComponents, pluginDashCardComponents, pluginAudioOutputComponents].map(map => map[pluginId]).filter(comp => !!comp);
             const instance = pluginInstances[pluginId];
             if (instance) {
                 instance.destroy();
@@ -719,6 +761,18 @@ Singleton {
                 const newDashCards = Object.assign({}, pluginDashCardComponents);
                 delete newDashCards[pluginId];
                 pluginDashCardComponents = newDashCards;
+            }
+            const audioOutputInstance = pluginAudioOutputInstances[pluginId];
+            if (audioOutputInstance) {
+                audioOutputInstance.destroy();
+                const newAudioOutputInstances = Object.assign({}, pluginAudioOutputInstances);
+                delete newAudioOutputInstances[pluginId];
+                pluginAudioOutputInstances = newAudioOutputInstances;
+            }
+            if (pluginAudioOutputComponents[pluginId]) {
+                const newAudioOutputs = Object.assign({}, pluginAudioOutputComponents);
+                delete newAudioOutputs[pluginId];
+                pluginAudioOutputComponents = newAudioOutputs;
             }
 
             plugin.loaded = false;
