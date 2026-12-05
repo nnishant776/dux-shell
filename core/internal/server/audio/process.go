@@ -1,11 +1,11 @@
 package audio
 
 import (
-	"bytes"
+	"bufio"
 	"errors"
+	"io"
 	"os/exec"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 )
@@ -17,24 +17,36 @@ type process interface {
 }
 
 type pipewireProcess struct {
-	cmd    *exec.Cmd
-	stderr *tailBuffer
-	done   chan struct{}
-	err    error
+	cmd  *exec.Cmd
+	done chan struct{}
+	err  error
 }
 
 func startPipeWire(bin, confPath string) (process, error) {
 	cmd := exec.Command(bin, "-c", confPath)
-	stderr := &tailBuffer{}
-	cmd.Stderr = stderr
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return nil, err
+	}
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	p := &pipewireProcess{cmd: cmd, stderr: stderr, done: make(chan struct{})}
+	p := &pipewireProcess{cmd: cmd, done: make(chan struct{})}
 	go func() {
+		last := ""
+		lines := bufio.NewScanner(stderr)
+		for lines.Scan() {
+			if line := strings.TrimSpace(lines.Text()); line != "" {
+				last = line
+			}
+		}
+		// Wait closes the pipe, so it must come after reading. A line too long
+		// for the scanner ends the loop early: drain the rest so the process
+		// never blocks on a full pipe.
+		_, _ = io.Copy(io.Discard, stderr)
 		err := cmd.Wait()
-		if line := stderr.lastLine(); line != "" {
-			err = errors.New(line)
+		if last != "" {
+			err = errors.New(last)
 		}
 		p.err = err
 		close(p.done)
@@ -56,28 +68,4 @@ func (p *pipewireProcess) Stop() {
 		_ = p.cmd.Process.Kill()
 		<-p.done
 	}
-}
-
-const tailSize = 4096
-
-type tailBuffer struct {
-	mu  sync.Mutex
-	buf []byte
-}
-
-func (t *tailBuffer) Write(p []byte) (int, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.buf = append(t.buf, p...)
-	if len(t.buf) > tailSize {
-		t.buf = t.buf[len(t.buf)-tailSize:]
-	}
-	return len(p), nil
-}
-
-func (t *tailBuffer) lastLine() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	lines := bytes.Split(bytes.TrimSpace(t.buf), []byte("\n"))
-	return strings.TrimSpace(string(lines[len(lines)-1]))
 }
