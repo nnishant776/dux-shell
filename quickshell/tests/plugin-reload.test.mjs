@@ -19,6 +19,7 @@ function service({ enabled = true, type = "widget" } = {}) {
         pluginWidgetComponents: {}, pluginDesktopComponents: {}, pluginDaemonComponents: {},
         pluginLauncherComponents: {}, pluginDashComponents: {}, pluginDashCardComponents: {},
         pluginInstances: {}, pluginDaemonInstances: {}, installingPlugins: {}, _componentRevisions: {},
+        pluginAudioOutputComponents: {}, pluginAudioOutputInstances: {},
         _daemonSpawnQueue: [], _daemonSpawnTimer: { restart() {} },
         pluginSurfaceKeys: ["widget", "desktop", "daemon", "launcher", "dash", "dashCard"],
         log: { error() {}, warn() {} },
@@ -156,6 +157,27 @@ test("unloading clears island activities and destroys the plugin's components", 
     assert.equal(context.unloadPlugin("fixture"), true);
     assert.deepEqual(destroyed, ["island:fixture", "notification-interceptors:fixture", "file:///plugins/fixture/Widget.qml"]);
     assert.equal(context.pluginWidgetComponents.fixture, undefined);
+});
+
+test("an audio output extension is replaced on rescan and destroyed on unload", () => {
+    const { context, files, pending, manifest, destroyed } = service();
+    context.pluginSurfaceKeys = [...context.pluginSurfaceKeys, "audioOutput"];
+    delete manifest.component;
+    manifest.components = { audioOutput: "./Output.qml" };
+    const extension = name => ({ name, destroy: () => destroyed.push(name) });
+    const instances = [];
+    for (const name of ["first", "second"]) {
+        files.set("file:///plugins/fixture/Output.qml", extension(name));
+        context.forceRescanPlugin("fixture");
+        pending.shift()();
+        instances.push(context.pluginAudioOutputInstances.fixture?.name);
+    }
+    assert.deepEqual(instances, ["first", "second"]);
+    assert.ok(destroyed.includes("first"));
+    assert.equal(context.unloadPlugin("fixture"), true);
+    assert.ok(destroyed.includes("second"));
+    assert.equal(context.pluginAudioOutputInstances.fixture, undefined);
+    assert.equal(context.pluginAudioOutputComponents.fixture, undefined);
 });
 
 test("settings and startup checks use the current plugin revision", () => {

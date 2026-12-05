@@ -81,10 +81,11 @@ Item {
                         id: deviceRow
 
                         required property var modelData
+                        readonly property var extensionNotes: PluginService.audioOutputExtensions.map(ext => ext.devices?.[modelData.name]?.note).filter(note => !!note)
 
                         iconName: AudioService.sinkIcon(modelData)
                         title: AudioService.displayName(modelData)
-                        subtitle: active ? I18n.tr("Active") : I18n.tr("Available")
+                        subtitle: [active ? I18n.tr("Active") : I18n.tr("Available")].concat(extensionNotes).join(" · ")
                         active: modelData === AudioService.sink
                         clickable: true
                         onClicked: {
@@ -103,11 +104,46 @@ Item {
                             onClicked: root.showPortSelector(deviceRow.modelData)
                         }
 
+                        Repeater {
+                            model: PluginService.audioOutputExtensions.filter(ext => typeof ext.devices?.[deviceRow.modelData.name]?.checked === "boolean")
+
+                            CcToggleChip {
+                                required property var modelData
+
+                                anchors.verticalCenter: parent.verticalCenter
+                                iconName: modelData.deviceIcon
+                                label: modelData.deviceLabel
+                                checked: modelData.devices[deviceRow.modelData.name]?.checked ?? false
+                                onToggled: modelData.deviceToggled(deviceRow.modelData)
+                            }
+                        }
+
                         CcPinChip {
                             anchors.verticalCenter: parent.verticalCenter
                             pinned: root.pinnedOutputs.includes(deviceRow.modelData.name)
                             onToggled: root.togglePin(deviceRow.modelData.name)
                         }
+                    }
+                }
+            }
+
+            Repeater {
+                model: PluginService.audioOutputExtensions.filter(ext => !!ext.section)
+
+                Column {
+                    required property var modelData
+
+                    width: column.width
+                    spacing: CcMetrics.detailContentGap
+
+                    CcSectionLabel {
+                        text: modelData.sectionTitle
+                        visible: text !== ""
+                    }
+
+                    Loader {
+                        width: parent.width
+                        sourceComponent: modelData.section
                     }
                 }
             }
@@ -124,7 +160,7 @@ Item {
                 Repeater {
                     id: playbackRepeater
                     model: ScriptModel {
-                        values: AudioService.pipewireNodes.filter(node => node.audio && node.isSink && node.isStream && !AudioService.isOwnStream(node))
+                        values: AudioService.pipewireNodes.filter(node => node.audio && node.isSink && node.isStream && !AudioService.isOwnStream(node) && !PluginService.isHiddenAudioStream(node))
                     }
 
                     CcListRow {

@@ -90,6 +90,11 @@
           "type": "string",
           "description": "Dashboard overview card component (DashCardComponent)",
           "pattern": "^\\./.*\\.qml$"
+        },
+        "audioOutput": {
+          "type": "string",
+          "description": "Control Center Audio Output picker extension (AudioOutputExtension)",
+          "pattern": "^\\./.*\\.qml$"
         }
       },
       "additionalProperties": false,
