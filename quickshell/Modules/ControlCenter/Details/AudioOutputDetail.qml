@@ -81,10 +81,12 @@ Item {
                         id: deviceRow
 
                         required property var modelData
+                        readonly property bool isCombined: modelData.name === CombinedOutputService.nodeName
+                        readonly property string combinedNote: !CombinedOutputService.available ? "" : isCombined ? CombinedOutputService.summary() : CombinedOutputService.memberNote(modelData.name)
 
                         iconName: AudioService.sinkIcon(modelData)
                         title: AudioService.displayName(modelData)
-                        subtitle: active ? I18n.tr("Active") : I18n.tr("Available")
+                        subtitle: [active ? I18n.tr("Active") : I18n.tr("Available"), combinedNote].filter(text => text !== "").join(" · ")
                         active: modelData === AudioService.sink
                         clickable: true
                         onClicked: {
@@ -103,12 +105,59 @@ Item {
                             onClicked: root.showPortSelector(deviceRow.modelData)
                         }
 
+                        CcToggleChip {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: CombinedOutputService.available && !deviceRow.isCombined
+                            enabled: !CombinedOutputService.busy
+                            iconName: "speaker_group"
+                            label: I18n.tr("Play through Combined output", "tooltip of the chip that adds an audio device to the combined output")
+                            checked: CombinedOutputService.isMember(deviceRow.modelData.name)
+                            onToggled: CombinedOutputService.toggleMember(deviceRow.modelData)
+                        }
+
                         CcPinChip {
                             anchors.verticalCenter: parent.verticalCenter
                             pinned: root.pinnedOutputs.includes(deviceRow.modelData.name)
                             onToggled: root.togglePin(deviceRow.modelData.name)
                         }
                     }
+                }
+            }
+
+            CcSectionLabel {
+                text: I18n.tr("Combined output")
+                visible: CombinedOutputService.available
+            }
+
+            CcGroup {
+                visible: CombinedOutputService.available
+
+                CcToggleRow {
+                    iconName: "speaker_group"
+                    text: I18n.tr("Play on several devices", "combined output on/off switch")
+                    description: CombinedOutputService.summary()
+                    checked: CombinedOutputService.enabled
+                    enabled: !CombinedOutputService.busy
+                    onToggled: checked => CombinedOutputService.setEnabled(checked)
+                }
+
+                Repeater {
+                    model: CombinedOutputService.disconnectedMembers
+
+                    CcListRow {
+                        required property var modelData
+
+                        iconName: "link_off"
+                        title: modelData.label || modelData.name
+                        subtitle: I18n.tr("Disconnected; rejoins when it's back", "combined output device that is not connected")
+                    }
+                }
+
+                CcListRow {
+                    visible: CombinedOutputService.error !== ""
+                    iconName: "warning"
+                    iconColor: Theme.error
+                    title: CombinedOutputService.error
                 }
             }
 
@@ -124,7 +173,7 @@ Item {
                 Repeater {
                     id: playbackRepeater
                     model: ScriptModel {
-                        values: AudioService.pipewireNodes.filter(node => node.audio && node.isSink && node.isStream && !AudioService.isOwnStream(node))
+                        values: AudioService.pipewireNodes.filter(node => node.audio && node.isSink && node.isStream && !AudioService.isOwnStream(node) && !CombinedOutputService.isInternalStream(node))
                     }
 
                     CcListRow {

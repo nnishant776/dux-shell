@@ -79,6 +79,7 @@ Singleton {
     signal sysupdateStateUpdate(var data)
     signal tailscaleStateUpdate(var data)
     signal wellbeingStateUpdate(var data)
+    signal combinedOutputStateUpdate(var data)
     signal globalShortcutsStateUpdate(var data)
     signal filesEvent(var data)
 
@@ -380,6 +381,8 @@ Singleton {
             tailscaleStateUpdate(data);
         } else if (service === "wellbeing") {
             wellbeingStateUpdate(data);
+        } else if (service === "combinedoutput") {
+            combinedOutputStateUpdate(data);
         } else if (service === "globalshortcuts") {
             globalShortcutsStateUpdate(data);
         } else if (service === "files") {

@@ -10,6 +10,7 @@ import (
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/bluez"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/brightness"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/clipboard"
+	"github.com/duxlabs-dev/dux-shell/core/internal/server/combinedoutput"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/cups"
 	serverDbus "github.com/duxlabs-dev/dux-shell/core/internal/server/dbus"
 	serverDgop "github.com/duxlabs-dev/dux-shell/core/internal/server/dgop"
@@ -254,6 +255,14 @@ func newRequestMux(readiness *systemd.Readiness) *ipc.Mux {
 			return
 		}
 		wellbeing.HandleRequest(conn, req, wellbeingManager)
+	}))
+
+	mux.HandlePrefix("combinedoutput.", requestHandler(func(conn *ipc.ConnWriter, req ipc.Request) {
+		if combinedOutputManager == nil {
+			conn.RespondError(req.ID, "combined output manager not initialized")
+			return
+		}
+		combinedoutput.HandleRequest(conn, req, combinedOutputManager)
 	}))
 
 	mux.HandlePrefix("globalshortcuts.", requestHandler(func(conn *ipc.ConnWriter, req ipc.Request) {

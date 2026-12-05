@@ -19,6 +19,7 @@ import (
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/bluez"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/brightness"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/clipboard"
+	"github.com/duxlabs-dev/dux-shell/core/internal/server/combinedoutput"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/cups"
 	serverDbus "github.com/duxlabs-dev/dux-shell/core/internal/server/dbus"
 	serverDgop "github.com/duxlabs-dev/dux-shell/core/internal/server/dgop"
@@ -87,6 +88,7 @@ var locationManager *location.Manager
 var sysUpdateManager *sysupdate.Manager
 var notifyActionsManager *notifyactions.Manager
 var wellbeingManager *wellbeing.Manager
+var combinedOutputManager *combinedoutput.Manager
 var globalShortcutsManager *globalshortcuts.Manager
 var globalShortcutsProvider *globalshortcuts.GnomeProvider
 var geoClientInstance geolocation.Client
@@ -399,6 +401,16 @@ func InitializeWellbeingManager() error {
 	return nil
 }
 
+func InitializeCombinedOutputManager() error {
+	manager, err := combinedoutput.NewManager()
+	if err != nil {
+		return err
+	}
+	combinedOutputManager = manager
+	log.Info("Combined output manager initialized")
+	return nil
+}
+
 func InitializeLocationManager(geoClient geolocation.Client) error {
 	manager, err := location.NewManager(geoClient)
 	if err != nil {
@@ -546,6 +558,10 @@ func getCapabilities() Capabilities {
 
 	if wellbeingManager != nil {
 		caps = append(caps, "wellbeing")
+	}
+
+	if combinedOutputManager != nil {
+		caps = append(caps, "combinedoutput")
 	}
 
 	if dbusManager != nil {
@@ -833,6 +849,15 @@ func handleSubscribe(ctx context.Context, conn *ipc.ConnWriter, req ipc.Request)
 		}, mgr.Snapshot)
 	}
 
+	if shouldSubscribe("combinedoutput") && combinedOutputManager != nil {
+		mgr := combinedOutputManager
+		id := clientID + "-combinedoutput"
+		source := mgr.Subscribe(id)
+		forwardSubscription(&wg, eventChan, stopChan, "combinedoutput", source, func() {
+			mgr.Unsubscribe(id, source)
+		}, mgr.GetState)
+	}
+
 	if shouldSubscribe("sysupdate") && sysUpdateManager != nil {
 		mgr := sysUpdateManager
 		id := clientID + "-sysupdate"
@@ -990,6 +1015,9 @@ func cleanupManagers() {
 	}
 	if wellbeingManager != nil {
 		wellbeingManager.Close()
+	}
+	if combinedOutputManager != nil {
+		combinedOutputManager.Close()
 	}
 	if globalShortcutsProvider != nil {
 		globalShortcutsProvider.Close()
@@ -1259,6 +1287,10 @@ func (s *Server) Serve(printDocs bool) error {
 		log.Info(" wellbeing.logBreak                     - Count one break reminder outcome for today (params: outcome = completed|skipped|snoozed)")
 		log.Info(" wellbeing.breaks                       - Per-day break reminder outcomes ending today (params: days?)")
 		log.Info(" wellbeing.clearBreaks                  - Delete the break reminder statistics")
+		log.Info("Combined output:")
+		log.Info(" combinedoutput.getState                - Enabled state, selected outputs, and whether the combine process runs")
+		log.Info(" combinedoutput.setEnabled              - Turn the combined output on or off, keeping the selection (params: enabled)")
+		log.Info(" combinedoutput.setMembers              - Select the outputs it plays on (params: members = [{name, label?}])")
 		log.Info("Global shortcuts:")
 		log.Info(" globalshortcuts.getState               - Apps with saved shortcuts and pending prompts")
 		log.Info(" globalshortcuts.submit                 - Answer a prompt (params: token, shortcuts [{id, triggers}])")
@@ -1369,6 +1401,12 @@ func (s *Server) Serve(printDocs bool) error {
 
 	if err := InitializeWellbeingManager(); err != nil {
 		log.Warnf("Wellbeing manager unavailable: %v", err)
+	}
+
+	if err := InitializeCombinedOutputManager(); err != nil {
+		log.Warnf("Combined output unavailable: %v", err)
+	} else {
+		notifyCapabilityChange()
 	}
 
 	if err := InitializeWallpaperManager(); err != nil {
