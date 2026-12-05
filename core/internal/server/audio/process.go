@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"os/exec"
-	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -26,20 +25,13 @@ type pipewireProcess struct {
 
 func startPipeWire(bin, confPath string) (process, error) {
 	cmd := exec.Command(bin, "-c", confPath)
-	cmd.SysProcAttr = sysProcAttr()
 	stderr := &tailBuffer{}
 	cmd.Stderr = stderr
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
 	p := &pipewireProcess{cmd: cmd, stderr: stderr, done: make(chan struct{})}
-	started := make(chan error, 1)
 	go func() {
-		// Pdeathsig fires when the starting thread exits, not the process, and
-		// the runtime retires idle threads: keep this one until the child is gone.
-		runtime.LockOSThread()
-		if err := cmd.Start(); err != nil {
-			started <- err
-			return
-		}
-		started <- nil
 		err := cmd.Wait()
 		if line := stderr.lastLine(); line != "" {
 			err = errors.New(line)
@@ -47,9 +39,6 @@ func startPipeWire(bin, confPath string) (process, error) {
 		p.err = err
 		close(p.done)
 	}()
-	if err := <-started; err != nil {
-		return nil, err
-	}
 	return p, nil
 }
 

@@ -26,8 +26,6 @@ type Manager struct {
 	confPath string
 
 	start        func(confPath string) (process, error)
-	listStreams  func() []int
-	moveStreams  func([]int)
 	restartDelay func(failures int) time.Duration
 	now          func() time.Time
 
@@ -49,8 +47,7 @@ func NewManager() (*Manager, error) {
 	m := newManager(ConfigPath(), combinedConfPath(), func(conf string) (process, error) {
 		return startPipeWire(bin, conf)
 	})
-	m.listStreams = streamsOnCombined
-	m.moveStreams = moveToCombined
+	stopLeftovers()
 	m.apply()
 	return m, nil
 }
@@ -61,8 +58,6 @@ func newManager(cfgPath, confPath string, start func(string) (process, error)) *
 		cfgPath:      cfgPath,
 		confPath:     confPath,
 		start:        start,
-		listStreams:  func() []int { return nil },
-		moveStreams:  func([]int) {},
 		restartDelay: func(failures int) time.Duration { return time.Duration(failures) * time.Second },
 		now:          time.Now,
 	}
@@ -100,8 +95,8 @@ func (m *Manager) SetCombinedOutputEnabled(enabled bool) error {
 	return m.saveAndApplyLocked()
 }
 
-// SetCombinedOutputMembers keeps the first entry for each device: Bluetooth outputs of one
-// device share a match rule.
+// SetCombinedOutputMembers keeps the first entry for each device: Bluetooth
+// outputs of one device share a match rule.
 func (m *Manager) SetCombinedOutputMembers(members []Member) error {
 	seen := map[string]bool{}
 	unique := []Member{}
@@ -163,15 +158,8 @@ func (m *Manager) applyLocked() {
 		m.lastErr = err.Error()
 		return
 	}
-	var streams []int
-	if m.proc != nil {
-		streams = m.listStreams()
-	}
 	m.stopLocked()
 	m.startLocked()
-	if m.proc != nil && len(streams) > 0 {
-		go m.moveStreams(streams)
-	}
 }
 
 func (m *Manager) startLocked() {
