@@ -2,9 +2,10 @@ package audio
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
+	"io"
 	"os/exec"
-	"strings"
 	"syscall"
 	"time"
 )
@@ -32,17 +33,7 @@ func startPipeWire(bin, confPath string) (process, error) {
 	}
 	p := &pipewireProcess{cmd: cmd, done: make(chan struct{})}
 	go func() {
-		last := ""
-		lines := bufio.NewReader(stderr)
-		for {
-			line, err := lines.ReadString('\n')
-			if line = strings.TrimSpace(line); line != "" {
-				last = line
-			}
-			if err != nil {
-				break
-			}
-		}
+		last := lastLine(stderr)
 		// Wait closes the pipe, so it must come after reading to EOF.
 		err := cmd.Wait()
 		if last != "" {
@@ -52,6 +43,30 @@ func startPipeWire(bin, confPath string) (process, error) {
 		close(p.done)
 	}()
 	return p, nil
+}
+
+const maxLineSize = 1 << 20
+
+// lastLine reads r to EOF and returns its last non-blank line, cut to
+// maxLineSize: ReadLine hands a long line over in parts, so no more than
+// that is ever held.
+func lastLine(r io.Reader) string {
+	var last, line []byte
+	lines := bufio.NewReader(r)
+	for {
+		part, isPrefix, err := lines.ReadLine()
+		line = append(line, part[:min(len(part), maxLineSize-len(line))]...)
+		if isPrefix {
+			continue
+		}
+		if trimmed := bytes.TrimSpace(line); len(trimmed) > 0 {
+			last = append(last[:0], trimmed...)
+		}
+		line = line[:0]
+		if err != nil {
+			return string(last)
+		}
+	}
 }
 
 func (p *pipewireProcess) Wait() error {
