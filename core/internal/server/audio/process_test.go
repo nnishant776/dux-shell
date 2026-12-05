@@ -26,8 +26,12 @@ func waitFor(t *testing.T, script string) error {
 }
 
 func TestTheErrorIsTheLastLineTheProcessLogged(t *testing.T) {
-	err := waitFor(t, `echo starting >&2; echo "can't load module libpipewire-module-combine-stream" >&2; echo >&2; exit 3`)
-	assert.EqualError(t, err, "can't load module libpipewire-module-combine-stream")
+	for script, want := range map[string]string{
+		`echo starting >&2; echo "can't load module libpipewire-module-combine-stream" >&2; echo >&2; exit 3`: "can't load module libpipewire-module-combine-stream",
+		`echo starting >&2; printf 'no newline at the end' >&2; exit 3`:                                       "no newline at the end",
+	} {
+		assert.EqualError(t, waitFor(t, script), want)
+	}
 }
 
 func TestAnOverlongLogLineDoesNotStallTheProcess(t *testing.T) {

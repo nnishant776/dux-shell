@@ -3,7 +3,6 @@ package audio
 import (
 	"bufio"
 	"errors"
-	"io"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -34,16 +33,17 @@ func startPipeWire(bin, confPath string) (process, error) {
 	p := &pipewireProcess{cmd: cmd, done: make(chan struct{})}
 	go func() {
 		last := ""
-		lines := bufio.NewScanner(stderr)
-		for lines.Scan() {
-			if line := strings.TrimSpace(lines.Text()); line != "" {
+		lines := bufio.NewReader(stderr)
+		for {
+			line, err := lines.ReadString('\n')
+			if line = strings.TrimSpace(line); line != "" {
 				last = line
 			}
+			if err != nil {
+				break
+			}
 		}
-		// Wait closes the pipe, so it must come after reading. A line too long
-		// for the scanner ends the loop early: drain the rest so the process
-		// never blocks on a full pipe.
-		_, _ = io.Copy(io.Discard, stderr)
+		// Wait closes the pipe, so it must come after reading to EOF.
 		err := cmd.Wait()
 		if last != "" {
 			err = errors.New(last)
