@@ -1,4 +1,4 @@
-package combinedoutput
+package audio
 
 import (
 	"encoding/json"
@@ -10,22 +10,22 @@ import (
 
 func HandleRequest(conn *ipc.ConnWriter, req ipc.Request, manager *Manager) {
 	switch req.Method {
-	case "combinedoutput.getState":
+	case "audio.getState":
 		conn.Respond(req.ID, manager.GetState())
-	case "combinedoutput.setEnabled":
+	case "audio.combinedOutput.setEnabled":
 		enabled, err := params.Bool(req.Params, "enabled")
 		if err != nil {
 			conn.RespondError(req.ID, err.Error())
 			return
 		}
-		respond(conn, req, manager, manager.SetEnabled(enabled))
-	case "combinedoutput.setMembers":
+		respond(conn, req, manager, manager.SetCombinedOutputEnabled(enabled))
+	case "audio.combinedOutput.setMembers":
 		members, err := parseMembers(req.Params)
 		if err != nil {
 			conn.RespondError(req.ID, err.Error())
 			return
 		}
-		respond(conn, req, manager, manager.SetMembers(members))
+		respond(conn, req, manager, manager.SetCombinedOutputMembers(members))
 	default:
 		conn.RespondError(req.ID, fmt.Sprintf("unknown method: %s", req.Method))
 	}

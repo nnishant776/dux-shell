@@ -1,4 +1,4 @@
-package combinedoutput
+package audio
 
 import (
 	"encoding/json"
@@ -29,7 +29,7 @@ func combinedSinkIndex() (int, bool) {
 		return 0, false
 	}
 	for _, s := range sinks {
-		if s.Name == NodeName {
+		if s.Name == CombinedNodeName {
 			return s.Index, true
 		}
 	}
@@ -68,6 +68,6 @@ func moveToCombined(streams []int) {
 		time.Sleep(150 * time.Millisecond)
 	}
 	for _, s := range streams {
-		_ = exec.Command("pactl", "move-sink-input", strconv.Itoa(s), NodeName).Run()
+		_ = exec.Command("pactl", "move-sink-input", strconv.Itoa(s), CombinedNodeName).Run()
 	}
 }

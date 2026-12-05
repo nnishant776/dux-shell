@@ -1,4 +1,4 @@
-package combinedoutput
+package audio
 
 import (
 	"encoding/json"
@@ -11,15 +11,19 @@ import (
 )
 
 func ConfigPath() string {
-	return filepath.Join(utils.XDGConfigHome(), "dms", "combined-output.json")
+	return filepath.Join(utils.XDGConfigHome(), "dms", "audio.json")
 }
 
-func confPath() string {
+func combinedConfPath() string {
 	return filepath.Join(utils.RuntimeDir(), "dms-combined-output.conf")
 }
 
+func defaultConfig() storedConfig {
+	return storedConfig{CombinedOutput: combinedConfig{Enabled: true, Members: []Member{}}}
+}
+
 func loadConfig(path string) storedConfig {
-	cfg := storedConfig{Enabled: true, Members: []Member{}}
+	cfg := defaultConfig()
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return cfg
@@ -28,16 +32,16 @@ func loadConfig(path string) storedConfig {
 		err = json.Unmarshal(data, &cfg)
 	}
 	if err != nil {
-		log.Warnf("combined output: ignoring %s: %v", path, err)
-		return storedConfig{Enabled: true, Members: []Member{}}
+		log.Warnf("audio: ignoring %s: %v", path, err)
+		return defaultConfig()
 	}
-	valid := cfg.Members[:0]
-	for _, m := range cfg.Members {
+	valid := []Member{}
+	for _, m := range cfg.CombinedOutput.Members {
 		if validName(m.Name) {
 			valid = append(valid, m)
 		}
 	}
-	cfg.Members = valid
+	cfg.CombinedOutput.Members = valid
 	return cfg
 }
 

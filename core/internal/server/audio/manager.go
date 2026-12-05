@@ -1,4 +1,4 @@
-package combinedoutput
+package audio
 
 import (
 	"errors"
@@ -46,7 +46,7 @@ func NewManager() (*Manager, error) {
 	if err != nil {
 		return nil, errors.New("pipewire not found in PATH")
 	}
-	m := newManager(ConfigPath(), confPath(), func(conf string) (process, error) {
+	m := newManager(ConfigPath(), combinedConfPath(), func(conf string) (process, error) {
 		return startPipeWire(bin, conf)
 	})
 	m.listStreams = streamsOnCombined
@@ -90,19 +90,19 @@ func (m *Manager) GetState() State {
 	return m.stateLocked()
 }
 
-func (m *Manager) SetEnabled(enabled bool) error {
+func (m *Manager) SetCombinedOutputEnabled(enabled bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.cfg.Enabled == enabled {
+	if m.cfg.CombinedOutput.Enabled == enabled {
 		return nil
 	}
-	m.cfg.Enabled = enabled
+	m.cfg.CombinedOutput.Enabled = enabled
 	return m.saveAndApplyLocked()
 }
 
-// SetMembers keeps the first entry for each device: Bluetooth outputs of one
+// SetCombinedOutputMembers keeps the first entry for each device: Bluetooth outputs of one
 // device share a match rule.
-func (m *Manager) SetMembers(members []Member) error {
+func (m *Manager) SetCombinedOutputMembers(members []Member) error {
 	seen := map[string]bool{}
 	unique := []Member{}
 	for _, mem := range members {
@@ -118,10 +118,10 @@ func (m *Manager) SetMembers(members []Member) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if slices.Equal(m.cfg.Members, unique) {
+	if slices.Equal(m.cfg.CombinedOutput.Members, unique) {
 		return nil
 	}
-	m.cfg.Members = unique
+	m.cfg.CombinedOutput.Members = unique
 	return m.saveAndApplyLocked()
 }
 
@@ -144,13 +144,13 @@ func (m *Manager) applyLocked() {
 		m.restart.Stop()
 		m.restart = nil
 	}
-	if !m.cfg.Enabled || len(m.cfg.Members) == 0 {
+	if !m.cfg.CombinedOutput.Enabled || len(m.cfg.CombinedOutput.Members) == 0 {
 		m.stopLocked()
 		m.lastErr = ""
 		os.Remove(m.confPath)
 		return
 	}
-	conf, err := render(m.cfg.Members)
+	conf, err := render(m.cfg.CombinedOutput.Members)
 	if err != nil {
 		m.stopLocked()
 		m.lastErr = err.Error()
@@ -221,7 +221,7 @@ func (m *Manager) watch(p process) {
 func (m *Manager) restartAfterFailure() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.closed || m.proc != nil || !m.cfg.Enabled || len(m.cfg.Members) == 0 {
+	if m.closed || m.proc != nil || !m.cfg.CombinedOutput.Enabled || len(m.cfg.CombinedOutput.Members) == 0 {
 		return
 	}
 	m.restart = nil
@@ -230,13 +230,13 @@ func (m *Manager) restartAfterFailure() {
 }
 
 func (m *Manager) stateLocked() State {
-	return State{
-		Enabled:  m.cfg.Enabled,
-		Members:  append([]Member{}, m.cfg.Members...),
+	return State{CombinedOutput: CombinedOutput{
+		Enabled:  m.cfg.CombinedOutput.Enabled,
+		Members:  append([]Member{}, m.cfg.CombinedOutput.Members...),
 		Running:  m.proc != nil,
-		NodeName: NodeName,
+		NodeName: CombinedNodeName,
 		Error:    m.lastErr,
-	}
+	}}
 }
 
 func (m *Manager) publishLocked() {

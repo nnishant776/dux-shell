@@ -1,6 +1,6 @@
 //go:build !linux
 
-package combinedoutput
+package audio
 
 import "syscall"
 

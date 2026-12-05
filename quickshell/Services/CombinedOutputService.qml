@@ -9,7 +9,7 @@ import qs.Services
 Singleton {
     id: root
 
-    readonly property bool available: DMSService.isConnected && DMSService.capabilities.includes("combinedoutput")
+    readonly property bool available: DMSService.isConnected && DMSService.capabilities.includes("audio")
 
     property bool enabled: false
     property var members: []
@@ -37,7 +37,7 @@ Singleton {
                 root.refresh();
         }
 
-        function onCombinedOutputStateUpdate(data) {
+        function onAudioStateUpdate(data) {
             root.applyState(data);
         }
     }
@@ -45,11 +45,12 @@ Singleton {
     function refresh() {
         if (!available)
             return;
-        DMSService.addSubscription("combinedoutput");
-        DMSService.sendRequest("combinedoutput.getState", null, response => applyState(response?.result));
+        DMSService.addSubscription("audio");
+        DMSService.sendRequest("audio.getState", null, response => applyState(response?.result));
     }
 
-    function applyState(state) {
+    function applyState(audioState) {
+        const state = audioState?.combinedOutput;
         if (!state)
             return;
         enabled = state.enabled === true;
@@ -114,7 +115,7 @@ Singleton {
     function toggleMember(node) {
         if (!available || busy || !node?.name || node.name === nodeName)
             return;
-        send("combinedoutput.setMembers", {
+        send("audio.combinedOutput.setMembers", {
             "members": toggledMembers(node.name, AudioService.displayName(node))
         });
     }
@@ -122,7 +123,7 @@ Singleton {
     function setEnabled(enabled) {
         if (!available || busy)
             return;
-        send("combinedoutput.setEnabled", {
+        send("audio.combinedOutput.setEnabled", {
             "enabled": enabled
         });
     }

@@ -1,4 +1,4 @@
-package combinedoutput
+package audio
 
 import (
 	"fmt"
@@ -50,7 +50,7 @@ context.modules = [
     { name = libpipewire-module-combine-stream
         args = {
             combine.mode = sink
-            node.name = "` + NodeName + `"
+            node.name = "` + CombinedNodeName + `"
             node.description = "Combined output"
             combine.latency-compensate = true
             combine.props = {

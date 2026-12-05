@@ -1,4 +1,4 @@
-package combinedoutput
+package audio
 
 import "syscall"
 
