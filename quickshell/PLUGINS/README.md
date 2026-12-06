@@ -286,6 +286,57 @@ The PluginComponent automatically handles:
 - Proper positioning and anchoring
 - Theme integration
 
+### Audio Output Extensions
+
+An `audioOutput` surface adds to the Control Center's Audio Output picker instead of opening a UI of its own. Use it for features that act on output devices, such as a combined output, routing or per-device effects. DMS creates one instance while the plugin is loaded and draws everything in the picker's style:
+
+- **Device toggles:** a chip on each device row the plugin lists in `devices` with a `checked` value. A click emits `deviceToggled(node)`.
+- **Device notes:** a short `note` is appended to the row's subtitle ("Available · In combined output").
+- **A section:** `sectionTitle` and a `section` component (usually a `CcGroup`) below the device list.
+- **Hidden streams:** `hideStream(node)` leaves a plugin's internal streams out of the Playback list.
+
+```json
+{
+    "id": "combinedOutput",
+    "type": "widget",
+    "capabilities": ["audio-output"],
+    "components": {
+        "audioOutput": "./OutputExtension.qml"
+    },
+    "permissions": ["process"]
+}
+```
+
+```qml
+import QtQuick
+import qs.Services
+import qs.Modules.Plugins
+
+AudioOutputExtension {
+    id: root
+
+    property var members: []
+
+    deviceIcon: "speaker_group"
+    deviceLabel: "Also play on this device"
+    // Keyed by node.name. Devices without an entry get no chip.
+    devices: {
+        const map = {};
+        for (const node of AudioService.allNodes.filter(n => n.audio && n.isSink && !n.isStream)) {
+            const member = members.includes(node.name);
+            map[node.name] = { checked: member, note: member ? "In combined output" : "" };
+        }
+        return map;
+    }
+    onDeviceToggled: node => {
+        members = members.includes(node.name) ? members.filter(n => n !== node.name) : members.concat([node.name]);
+    }
+    hideStream: node => node.name.startsWith("output.combined_")
+}
+```
+
+`devices` is read through bindings, so assign a new object when the state changes. Devices that appear in `devices` without `checked` show only their note. A plugin can provide this surface alongside a `widget`; DMS versions without `audioOutput` skip that surface with a warning and still load the rest.
+
 ### PopoutComponent
 
 PopoutComponent provides a consistent header/content layout for plugin popouts:
@@ -654,6 +705,9 @@ PluginService.loadedPlugins: object
 
 PluginService.pluginWidgetComponents: object
 // Map of loaded widget components {pluginId: Component}
+
+PluginService.audioOutputExtensions: array
+// Loaded audioOutput surfaces (AudioOutputExtension), ordered by plugin id
 ```
 
 ### Functions
@@ -672,6 +726,9 @@ PluginService.getAvailablePlugins(): array
 PluginService.getLoadedPlugins(): array
 PluginService.isPluginLoaded(pluginId: string): bool
 PluginService.getWidgetComponents(): object
+
+// Audio Output Extensions
+PluginService.isHiddenAudioStream(node: PwNode): bool   // an audioOutput surface hides this stream
 
 // Data Persistence
 PluginService.savePluginData(pluginId: string, key: string, value: any): bool
