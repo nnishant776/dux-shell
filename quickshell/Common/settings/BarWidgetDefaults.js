@@ -262,6 +262,7 @@ var DEFAULTS = {
         showIdleInhibitorIcon: false,
         showDoNotDisturbIcon: false,
         scrollEnabled: true,
+        iconSpacing: "compact",
         controlCenterGroupOrder: CONTROL_CENTER_GROUP_ORDER
     },
     privacyIndicator: {

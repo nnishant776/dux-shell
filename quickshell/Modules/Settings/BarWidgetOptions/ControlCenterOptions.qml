@@ -139,6 +139,17 @@ Column {
         title: I18n.tr("Indicators", "noun, settings label for status indicator icons")
         settingKey: "barWidgetControlCenter"
 
+        SettingsButtonGroupRow {
+            resetStore: root.page
+            resetKeys: ["iconSpacing"]
+            text: I18n.tr("Spacing", "control center bar widget: space between its indicator icons")
+            model: [I18n.tr("Compact", "control center bar widget spacing: icons close together"), I18n.tr("Like other widgets", "control center bar widget spacing: same space as between separate bar widgets")]
+            values: ["compact", "widgets"]
+            value: root.page.value("iconSpacing")
+            fallbackValue: SettingsData.widgetDefaults("controlCenterButton").iconSpacing
+            onValueSelected: selected => root.page.set("iconSpacing", selected)
+        }
+
         SettingsReorderList {
             id: indicatorList
 

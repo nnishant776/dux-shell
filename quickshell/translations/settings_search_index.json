@@ -13258,6 +13258,14 @@
     "optionFile": "AppsDockOptions.qml"
   },
   {
+    "section": "barWidgetOption:ControlCenterOptions.qml:3",
+    "label": "Spacing",
+    "tabIndex": 22,
+    "keywords": [],
+    "runtimeType": "barWidgetOption",
+    "optionFile": "ControlCenterOptions.qml"
+  },
+  {
     "section": "barWidgetOption:IslandOptions.qml:56",
     "label": "Spring",
     "tabIndex": 22,
