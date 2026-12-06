@@ -209,6 +209,7 @@ var DEFAULTS = {
         showScreenSharingIcon: true,
         showIdleInhibitorIcon: false,
         showDoNotDisturbIcon: false,
+        iconSpacing: "compact",
         controlCenterGroupOrder: CONTROL_CENTER_GROUP_ORDER
     },
     privacyIndicator: {

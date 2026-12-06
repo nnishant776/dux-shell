@@ -45,6 +45,12 @@ Singleton {
         return barConfig?.widgetStyle ?? "pills";
     }
 
+    // Space between two bar widgets, on top of each widget's own padding.
+    function widgetGap(style, noBackground, outlineThickness) {
+        const gap = style === "segments" && !noBackground ? segmentGap : noBackground ? bareGap : pillGap;
+        return gap + outlineThickness * 2;
+    }
+
     // workspace indicator extents as fractions of the widget thickness: along the bar (compact/active) and across it (slim/activeSlim)
     readonly property var indicatorRatios: ({
             "pills": {

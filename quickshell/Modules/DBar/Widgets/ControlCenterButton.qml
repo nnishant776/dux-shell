@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import qs.Common
+import qs.Modules.DBar
 import qs.Modules.Plugins
 import qs.Services
 import qs.DCommon.Widgets
@@ -28,6 +29,9 @@ BasePill {
     property bool showScreenSharingIcon: SettingsData.widgetOption("controlCenterButton", widgetData, "showScreenSharingIcon")
     property bool showIdleInhibitorIcon: SettingsData.widgetOption("controlCenterButton", widgetData, "showIdleInhibitorIcon")
     property bool showDoNotDisturbIcon: SettingsData.widgetOption("controlCenterButton", widgetData, "showDoNotDisturbIcon")
+    property string iconSpacing: SettingsData.widgetOption("controlCenterButton", widgetData, "iconSpacing")
+    // "widgets" spaces the icons like separate bar widgets: both paddings plus the gap between them.
+    readonly property real indicatorSpacing: iconSpacing === "widgets" ? horizontalPadding * 2 + BarMetrics.widgetGap(BarMetrics.widgetStyle(barConfig), noBackground, outlineThickness) : Theme.spacingXS
     property real touchpadThreshold: 100
     property real micAccumulator: 0
     property real volumeAccumulator: 0
@@ -447,7 +451,7 @@ BasePill {
                 visible: root.isVerticalOrientation
                 width: parent.width
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Theme.spacingXS
+                spacing: root.indicatorSpacing
 
                 Repeater {
                     model: root.controlCenterRenderModel
@@ -629,7 +633,7 @@ BasePill {
                 id: controlIndicators
                 visible: !root.isVerticalOrientation
                 anchors.centerIn: parent
-                spacing: Theme.spacingXS
+                spacing: root.indicatorSpacing
 
                 Repeater {
                     model: root.controlCenterRenderModel
