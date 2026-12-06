@@ -7,6 +7,7 @@ import (
 	"github.com/duxlabs-dev/dux-go/ipc"
 	"github.com/duxlabs-dev/dux-go/ipc/params"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/apppicker"
+	"github.com/duxlabs-dev/dux-shell/core/internal/server/audio"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/bluez"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/brightness"
 	"github.com/duxlabs-dev/dux-shell/core/internal/server/clipboard"
@@ -241,6 +242,14 @@ func newRequestMux(readiness *systemd.Readiness) *ipc.Mux {
 			return
 		}
 		wellbeing.HandleRequest(conn, req, wellbeingManager)
+	}))
+
+	mux.HandlePrefix("audio.", requestHandler(func(conn *ipc.ConnWriter, req ipc.Request) {
+		if audioManager == nil {
+			conn.RespondError(req.ID, "audio manager not initialized")
+			return
+		}
+		audio.HandleRequest(conn, req, audioManager)
 	}))
 
 	mux.HandlePrefix("notify.", requestHandler(func(conn *ipc.ConnWriter, req ipc.Request) {
