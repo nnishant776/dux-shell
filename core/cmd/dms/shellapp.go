@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/duxlabs-dev/dux-go/shellapp"
 	"github.com/duxlabs-dev/dux-shell/core/internal/clipolicy"
@@ -52,9 +53,16 @@ type dmsBackend struct {
 
 func (b *dmsBackend) SocketPath() string { return b.srv.SocketPath() }
 
+// Close waits for Serve to return: its deferred manager cleanup (child
+// processes such as the combined output) would otherwise die with the process.
 func (b *dmsBackend) Close() {
 	b.cancel()
 	b.srv.Close()
+	select {
+	case <-b.done:
+	case <-time.After(3 * time.Second):
+		log.Warn("backend cleanup did not finish in time")
+	}
 }
 
 func (b *dmsBackend) Done() <-chan error { return b.done }
