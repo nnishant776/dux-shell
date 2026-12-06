@@ -25,7 +25,19 @@ func (b *NetworkManagerBackend) SetWiFiEnabled(enabled bool) error {
 
 	b.stateMutex.Lock()
 	b.state.WiFiEnabled = enabled
+	abandonedSSID := ""
+	if !enabled && b.state.ConnectingSSID != "" {
+		abandonedSSID = b.state.ConnectingSSID
+		b.state.IsConnecting = false
+		b.state.ConnectingSSID = ""
+		b.state.ConnectingDevice = ""
+		b.state.LastError = ""
+	}
 	b.stateMutex.Unlock()
+
+	if abandonedSSID != "" {
+		b.clearCachedWiFiSecretBySSID(abandonedSSID)
+	}
 
 	if b.onStateChange != nil {
 		b.onStateChange()

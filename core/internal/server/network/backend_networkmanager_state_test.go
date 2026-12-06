@@ -137,3 +137,25 @@ func TestForgetOnConnectFailure(t *testing.T) {
 		})
 	}
 }
+
+func TestNetworkManagerBackend_UpdateWiFiState_DeviceUnavailableEndsConnecting(t *testing.T) {
+	for _, state := range []gonetworkmanager.NmDeviceState{gonetworkmanager.NmDeviceStateUnavailable, gonetworkmanager.NmDeviceStateUnmanaged} {
+		mockNM := mock_gonetworkmanager.NewMockNetworkManager(t)
+		backend, err := NewNetworkManagerBackend(mockNM)
+		assert.NoError(t, err)
+
+		dev := mock_gonetworkmanager.NewMockDevice(t)
+		dev.EXPECT().GetPropertyInterface().Return("wlan0", nil)
+		dev.EXPECT().GetPropertyState().Return(state, nil)
+		backend.setWifiDeviceInfo("wlan0", &wifiDeviceInfo{device: dev, name: "wlan0"})
+		backend.wifiDevice = dev
+		backend.state.IsConnecting = true
+		backend.state.ConnectingSSID = "cafe"
+
+		assert.NoError(t, backend.updateWiFiState())
+
+		assert.False(t, backend.state.IsConnecting, "state %d", state)
+		assert.Empty(t, backend.state.ConnectingSSID, "state %d", state)
+		assert.Empty(t, backend.state.LastError, "state %d: ending without a failure", state)
+	}
+}

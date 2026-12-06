@@ -389,3 +389,21 @@ func TestAPNeedsCredentials(t *testing.T) {
 		})
 	}
 }
+
+func TestNetworkManagerBackend_SetWiFiEnabled_OffEndsConnecting(t *testing.T) {
+	mockNM := mock_gonetworkmanager.NewMockNetworkManager(t)
+	backend, err := NewNetworkManagerBackend(mockNM)
+	assert.NoError(t, err)
+	backend.state.IsConnecting = true
+	backend.state.ConnectingSSID = "cafe"
+
+	mockNM.EXPECT().SetPropertyWirelessEnabled(true).Return(nil)
+	assert.NoError(t, backend.SetWiFiEnabled(true))
+	assert.True(t, backend.state.IsConnecting, "turning Wi-Fi on leaves an attempt alone")
+
+	mockNM.EXPECT().SetPropertyWirelessEnabled(false).Return(nil)
+	assert.NoError(t, backend.SetWiFiEnabled(false))
+	assert.False(t, backend.state.IsConnecting)
+	assert.Empty(t, backend.state.ConnectingSSID)
+	assert.False(t, backend.state.WiFiEnabled)
+}
