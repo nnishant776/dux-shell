@@ -312,6 +312,15 @@ func (b *NetworkManagerBackend) updateWiFiState() error {
 			b.state.ConnectingSSID = ""
 			b.state.LastError = ""
 			doneSSID = connectingSSID
+		case state < gonetworkmanager.NmDeviceStateDisconnected:
+			// Wi-Fi was turned off or the device went away mid-attempt: no failure state
+			// follows, so without this the attempt would stay "connecting".
+			log.Infof("[updateWiFiState] Connection to %s ended: device unavailable", connectingSSID)
+			b.state.IsConnecting = false
+			b.state.ConnectingSSID = ""
+			b.state.ConnectingDevice = ""
+			b.state.LastError = ""
+			doneSSID = connectingSSID
 		case failed || (disconnected && !connected):
 			log.Warnf("[updateWiFiState] Connection failed: SSID=%s, state=%d", connectingSSID, state)
 			b.state.IsConnecting = false
